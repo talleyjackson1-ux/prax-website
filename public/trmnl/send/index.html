@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TRMNL Send</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="TRMNL Send">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#16171a">
+<style>
+/* values copied from design/system/tokens.css (Signal Deck, dark): this page is served on its own, away from the app */
+:root{
+  --bg:oklch(17% 0.004 265); --s1:oklch(21.5% 0.005 265); --s2:oklch(25% 0.006 265); --well:oklch(12.5% 0.003 265);
+  --line:oklch(100% 0 0 / 0.11); --ink-1:oklch(95% 0.003 265); --ink-2:oklch(82% 0.006 265); --ink-3:oklch(71% 0.008 265);
+  --done:oklch(77% 0.15 155); --work:oklch(80% 0.11 245); --warn:oklch(82% 0.14 80); --err:oklch(79% 0.135 18);
+  --primary:oklch(95% 0.003 265); --on-primary:oklch(18% 0.004 265); --focus:oklch(88% 0.07 250);
+  --top:env(safe-area-inset-top); --bot:env(safe-area-inset-bottom);
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink-1);font:16px/1.45 -apple-system,"SF Pro Text",system-ui,sans-serif;overscroll-behavior:none}
+body{min-height:100dvh;display:flex;flex-direction:column}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+header{padding:calc(var(--top) + 14px) 16px 10px;display:flex;align-items:center;gap:10px}
+.logo{font:700 15px var(--mono);letter-spacing:.2em}
+.to{margin-left:auto;display:flex;gap:6px}
+.to button{min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:none;color:var(--ink-2)}
+.to button[aria-pressed=true]{background:var(--s2);color:var(--ink-1);border-color:var(--ink-3)}
+main{flex:1;padding:4px 16px 16px;overflow:auto}
+h2{font:600 12px var(--mono);letter-spacing:.14em;color:var(--ink-3);margin:18px 2px 8px}
+.empty{color:var(--ink-3);padding:28px 4px;text-align:center}
+.row{background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px}
+.row .name{font-weight:600;word-break:break-all}
+.row .meta{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink-2);margin-top:2px}
+.row .meta .sz{margin-left:auto;font:12px var(--mono);color:var(--ink-3)}
+.dot{width:9px;height:9px;border-radius:50%;flex:none;background:var(--ink-3)}
+.t-done .dot{background:var(--done)} .t-done .word{color:var(--done)}
+.t-work .dot{background:var(--work)} .t-warn .dot{background:var(--warn)}
+.t-err .dot{background:var(--err)} .t-err .word{color:var(--err)}
+.bar{height:6px;border-radius:3px;background:var(--well);margin-top:9px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--work);transition:width .2s}
+.t-done .bar i{background:var(--done)}
+.note{background:var(--s1);border:1px solid var(--warn);color:var(--ink-1);border-radius:12px;padding:10px 12px;margin:10px 0 0;font-size:14px}
+footer{position:sticky;bottom:0;padding:12px 16px calc(var(--bot) + 14px);background:linear-gradient(transparent,var(--bg) 30%)}
+.big{width:100%;min-height:72px;border:none;border-radius:18px;background:var(--primary);color:var(--on-primary);font-size:19px;font-weight:700}
+.big:active{transform:scale(.985)}
+.big[disabled]{opacity:.5}
+.pair{padding:24px 16px}
+.pair p{color:var(--ink-2)}
+.pair input{width:100%;min-height:52px;border-radius:12px;border:1px solid var(--line);background:var(--well);padding:0 14px;margin:8px 0 12px}
+.err{color:var(--err);min-height:1.4em;font-size:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><span class="logo">TRMNL</span><div class="to" id="to" role="group" aria-label="Send to"></div></header>
+
+<section class="pair" id="pair" hidden>
+  <h1 style="font-size:22px;margin:0 0 6px">Pair this phone</h1>
+  <p>On the laptop: TRMNL → Settings → pair a phone. Open the link it gives you on this phone, or paste it here.</p>
+  <input id="keyin" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste the pairing link or key">
+  <div class="err" id="pairerr" role="alert"></div>
+  <button class="big" id="pairgo">Pair</button>
+</section>
+
+<main id="app" hidden>
+  <div class="note" id="awake" hidden>Big file going. Keep this screen open until it says <b>sent</b>: iPhone pauses uploads in the background.</div>
+  <div id="ups"></div>
+  <h2 id="rh">RECENT</h2>
+  <div id="recent"><div class="empty">Nothing sent yet. Tap the button below.</div></div>
+</main>
+<footer id="foot" hidden>
+  <button class="big" id="pick">Send photos &amp; videos</button>
+  <input type="file" id="picker" multiple accept="image/*,video/*" hidden>
+</footer>
+
+<script type="module">
+import { makeCall, sendFile, parseKey, isAuthError, rowStatus, recentSends, targets, size, refuse, keyFromUrl, pollDelay } from './send.mjs';
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const store = { get(k) { try { return localStorage.getItem('trmnl.' + k); } catch { return null; } },
+  set(k, v) { try { v == null ? localStorage.removeItem('trmnl.' + k) : localStorage.setItem('trmnl.' + k, v); } catch {} } };
+// iOS gives a home-screen app its own storage, so the install link carries the key (?k=); same key name as the old app.
+// A key the gateway refused (401) is remembered, so a home-screen app whose start URL still holds an old ?k= never
+// overwrites a newer pairing. Once installed (standalone) the key is stored, so ?k= is taken out of the URL; in a Safari
+// tab it has to stay until Add to Home Screen, which installs the current URL.
+const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const qk = keyFromUrl(location.href, store.get('rejected'));
+if (qk.key) store.set('key', qk.key);
+if (qk.clean != null && standalone) history.replaceState(null, '', qk.clean);
+const ua = navigator.userAgent.match(/iPhone|iPad|Android/)?.[0] || 'phone';
+let key = store.get('key'), call = key ? makeCall({ key, ua }) : null;
+let me = null, to = store.get('to') || 'laptop', machines = [], recent = [], live = new Map(), pollTimer = null, wake = null;
+
+function showPair(msg = '') {
+  $('#pair').hidden = false; $('#app').hidden = true; $('#foot').hidden = true; $('#to').innerHTML = '';
+  $('#pairerr').textContent = msg;
+}
+function showApp() { $('#pair').hidden = true; $('#app').hidden = false; $('#foot').hidden = false; }
+function unpaired(e) {   // 401: the key was revoked or is wrong. Forget it; ask again (only now).
+  if (key) store.set('rejected', key);
+  store.set('key', null); key = null; call = null; clearTimeout(pollTimer);
+  showPair(e.message);
+}
+
+$('#pairgo').onclick = async () => {
+  const k = parseKey($('#keyin').value);
+  if (!k) { $('#pairerr').textContent = 'That is not a pairing link or key.'; return; }
+  $('#pairgo').disabled = true;
+  try {
+    const c = makeCall({ key: k, ua });
+    await c('hello', {});
+    store.set('key', k); store.set('rejected', null); key = k; call = c; showApp(); refresh();
+  } catch (e) { $('#pairerr').textContent = e.message; }
+  $('#pairgo').disabled = false;
+};
+
+/* ---- target: laptop first; the picker shows only when there is a real choice (Hick) ---- */
+function renderTo() {
+  const list = machines.length ? machines : ['laptop'];
+  if (!list.includes(to)) to = list[0];
+  $('#to').innerHTML = list.length < 2 ? `<span style="color:var(--ink-3);font-size:14px">to ${esc(to)}</span>`
+    : list.map((m) => `<button data-t="${esc(m)}" aria-pressed="${m === to}">${esc(m)}</button>`).join('');
+  $('#to').querySelectorAll('button').forEach((b) => { b.onclick = () => { to = b.dataset.t; store.set('to', to); renderTo(); }; });
+}
+
+/* ---- rows: one per file; the dot + word are the state, the bar is bytes sent ---- */
+function rowHtml({ name, bytes, word, pct }) {
+  return `<div class="name">${esc(name)}</div><div class="meta"><span class="dot"></span><span class="word">${esc(word)}</span><span class="sz">${size(bytes)}</span></div>`
+    + (pct == null ? '' : `<div class="bar"><i style="width:${pct}%"></i></div>`);
+}
+function renderRecent() {
+  const rows = recent.filter((t) => !live.has(t.id));
+  $('#rh').hidden = !rows.length && !live.size;
+  $('#recent').innerHTML = rows.length || live.size ? rows.map((t) => {
+    const s = rowStatus(t, me);
+    return `<div class="row t-${s.tone}">${rowHtml({ name: t.title, bytes: t.file_size, word: s.word })}</div>`;
+  }).join('') : '<div class="empty">Nothing sent yet. Tap the button below.</div>';
+}
+
+async function refresh() {
+  if (!call) return showPair();
+  try {
+    const s = await call('state', {});
+    me = s.me;
+    machines = targets((s.devices || []).filter((d) => d.kind !== 'phone'));
+    recent = recentSends(s.transfers, me);
+    // a live row whose file has landed hands over to the recent list (the end state is the server's word)
+    for (const [id, el] of live) {
+      const t = recent.find((x) => x.id === id);
+      if (t && el.dataset.done && rowStatus(t, me).landed) { el.remove(); live.delete(id); }
+    }
+    showApp(); renderTo(); renderRecent();
+    schedule();
+  } catch (e) { if (isAuthError(e)) unpaired(e); else schedule(15_000); }
+}
+// poll only while a recent send has not landed (pollDelay); never while hidden; coming back to the page refreshes once
+function schedule(ms) {
+  clearTimeout(pollTimer); pollTimer = null;
+  if (document.hidden || !call) return;
+  const wait = ms ?? pollDelay(recent, me);
+  if (wait != null) pollTimer = setTimeout(refresh, wait);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(pollTimer); else if (call) refresh(); });
+
+/* ---- sending ---- */
+$('#pick').onclick = () => $('#picker').click();
+$('#picker').onchange = async (e) => {
+  const files = [...e.target.files]; e.target.value = '';
+  if (!files.length) return;
+  // every picked file shows at once as "waiting its turn", so the tap gets an answer immediately
+  const jobs = files.map((f) => ({ f, el: addRow(f) }));
+  await keepAwake(files.some((f) => f.size > 40 * 2 ** 20));
+  for (const j of jobs) await sendOne(j);
+  await keepAwake(false);
+  refresh();
+};
+function addRow(f) {
+  const el = document.createElement('div');
+  el.className = 'row t-work';
+  el.innerHTML = rowHtml({ name: f.name, bytes: f.size, word: 'waiting its turn', pct: 0 });
+  $('#ups').append(el); $('#rh').hidden = false;
+  const bad = refuse(f);
+  if (bad) { el.className = 'row t-err'; el.querySelector('.word').textContent = bad; el.querySelector('.bar').remove(); el.dataset.skip = '1'; }
+  return el;
+}
+async function sendOne({ f, el }) {
+  if (el.dataset.skip) return;
+  if (!call) { el.className = 'row t-err'; el.querySelector('.word').textContent = 'not sent: pair this phone again'; return; }
+  const word = el.querySelector('.word'), bar = el.querySelector('.bar i');
+  try {
+    const id = await sendFile(f, { call, to, onUpdate: (u) => {
+      if (u.id && !live.has(u.id)) live.set(u.id, el);
+      word.textContent = u.phase === 'sending' ? `${u.note} · ${u.pct}%` : u.note;
+      if (u.pct != null) bar.style.width = u.pct + '%';
+      el.className = `row t-${u.phase === 'sent' ? 'done' : u.phase === 'error' ? 'err' : 'work'}`;
+    } });
+    word.textContent = `sent to ${to} · waiting for it to land`;
+    el.dataset.done = '1'; live.set(id, el);
+  } catch (e) {
+    for (const [id, x] of live) if (x === el) live.delete(id);   // a failed row stays on screen, but stops the fast poll
+    if (isAuthError(e)) return unpaired(e);
+    el.className = 'row t-err'; word.textContent = e.message;
+  }
+}
+async function keepAwake(on) {
+  $('#awake').hidden = !on;
+  try {
+    if (on && 'wakeLock' in navigator) wake = await navigator.wakeLock.request('screen');
+    else if (!on && wake) { await wake.release(); wake = null; }
+  } catch { /* not allowed here: the note asks him to keep the screen on */ }
+}
+
+if (call) { showApp(); renderTo(); refresh(); } else showPair();
+</script>
+</body>
+</html>
