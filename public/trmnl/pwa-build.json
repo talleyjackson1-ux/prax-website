@@ -1,0 +1,19 @@
+{
+ "version": "098d3736fef3",
+ "precache": [
+  "./assets/cascadia-mono-wght-normal-95CNhH_0.woff2",
+  "./assets/doto-latin-wght-normal-DtlIPefW.woff2",
+  "./assets/inter-latin-opsz-normal-BwkfbSeq.woff2",
+  "./assets/pwa-BAHh2GUZ.js",
+  "./assets/pwa-Cn1fvRnS.css",
+  "./assets/replay-Bqr135eA.js",
+  "./assets/trmnl-cube-B-m4h-VA.svg",
+  "./icon-180.png",
+  "./icon-192.png",
+  "./icon-512-maskable.png",
+  "./icon-512.png",
+  "./icon-maskable-512.png",
+  "./index.html",
+  "./manifest.webmanifest"
+ ]
+}
