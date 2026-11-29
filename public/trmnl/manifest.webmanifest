@@ -1,7 +1,7 @@
 {
   "name": "TRMNL",
   "short_name": "TRMNL",
-  "description": "Drop files to the laptop and talk to Claude and Kimi.",
+  "description": "Drop files to the laptop and talk to Claude.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

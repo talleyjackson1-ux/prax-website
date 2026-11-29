@@ -4,16 +4,18 @@
 // - cache first only for the versioned precached files;
 // - everything else (gateway, realtime, uploads, transfer state, chat events, other origins): network only, never cached;
 // - no private media or transcripts in the Cache API;
-// - a new worker waits; the page asks before activating it and never during an upload or unsent draft.
+// - a new worker activates at once (11-29: his home-screen app stayed on old code while a backlog kept it "busy").
+//   Activation never reloads a page by itself: uploads and gateway calls are not intercepted, so an open page keeps
+//   working; the page (sw/register.ts) reloads into the new code only when nothing is uploading and no draft is unsent.
 /* global self, caches */
-const VERSION = "098d3736fef3";
+const VERSION = "566992bbe1f4";
 const PRECACHE = [
  "./assets/cascadia-mono-wght-normal-95CNhH_0.woff2",
  "./assets/doto-latin-wght-normal-DtlIPefW.woff2",
  "./assets/inter-latin-opsz-normal-BwkfbSeq.woff2",
- "./assets/pwa-BAHh2GUZ.js",
- "./assets/pwa-Cn1fvRnS.css",
- "./assets/replay-Bqr135eA.js",
+ "./assets/pwa-CXAyveFE.js",
+ "./assets/pwa-CdR-mgQk.css",
+ "./assets/replay-B7T0t3i2.js",
  "./assets/trmnl-cube-B-m4h-VA.svg",
  "./icon-180.png",
  "./icon-192.png",
@@ -28,23 +30,39 @@ const SHELL = new URL('./index.html', self.registration.scope).href;
 const PRECACHED = new Set(PRECACHE.map((p) => new URL(p, self.registration.scope).href));
 
 self.addEventListener('install', (event) => {
-  // Takeover from the Legacy phone app (its cache is 'trmnl-shell-v*'): its page never asks a waiting worker to
-  // activate, so a home-screen icon would stay on Legacy. Replace it at once; later updates wait and ask as above.
+  // Precache this build, then take over at once (also replaces the Legacy phone app, cache 'trmnl-shell-v*').
   event.waitUntil((async () => {
     await caches.open(CACHE).then((c) => c.addAll([...PRECACHED]));
-    if ((await caches.keys()).some((k) => k.startsWith('trmnl-shell-'))) await self.skipWaiting();
+    await self.skipWaiting();
   })());
 });
+
+// Resolves once this worker controls the pages (after activate + claim). A worker woken later (a fresh global, already
+// active) knows it from self.serviceWorker where the browser has it, and otherwise waits at most 3 s before trying.
+let markControlling = () => {};
+const activatedHere = new Promise((r) => { markControlling = r; });
+const controlling = () => (self.serviceWorker && self.serviceWorker.state === 'activated')
+  ? Promise.resolve()
+  : Promise.race([activatedHere, new Promise((r) => setTimeout(r, 3000))]);
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     for (const k of await caches.keys()) if ((k.startsWith('trmnl-pwa-shell-') && k !== CACHE) || k.startsWith('trmnl-shell-')) await caches.delete(k);
     await self.clients.claim();
+    markControlling();
   })());
 });
 
 self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    // Only a page from an older build sends this: it taps "Reload now" and waits for a controllerchange that already
+    // happened (this worker took over at install). It asked for the update, so load it into that one window.
+    self.skipWaiting();
+    const c = event.source;
+    if (c && typeof c.navigate === 'function') {
+      event.waitUntil(controlling().then(() => c.navigate(c.url)).catch(() => c.postMessage({ type: 'RELOAD' })));
+    }
+  }
   if (event.data && event.data.type === 'VERSION') event.source && event.source.postMessage({ type: 'VERSION', version: VERSION });
 });
 

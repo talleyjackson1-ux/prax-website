@@ -1,12 +1,12 @@
 {
- "version": "098d3736fef3",
+ "version": "566992bbe1f4",
  "precache": [
   "./assets/cascadia-mono-wght-normal-95CNhH_0.woff2",
   "./assets/doto-latin-wght-normal-DtlIPefW.woff2",
   "./assets/inter-latin-opsz-normal-BwkfbSeq.woff2",
-  "./assets/pwa-BAHh2GUZ.js",
-  "./assets/pwa-Cn1fvRnS.css",
-  "./assets/replay-Bqr135eA.js",
+  "./assets/pwa-CXAyveFE.js",
+  "./assets/pwa-CdR-mgQk.css",
+  "./assets/replay-B7T0t3i2.js",
   "./assets/trmnl-cube-B-m4h-VA.svg",
   "./icon-180.png",
   "./icon-192.png",
